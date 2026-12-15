@@ -21,6 +21,9 @@ import type {
   Invitation,
   NumberOrder,
   PolicyVerdict,
+  Project,
+  RequirementSubmission,
+  UsageReport,
   StatementLine,
   Subscription,
   TopupSession,
@@ -1418,5 +1421,362 @@ describe('API 1.21.2', () => {
     expect(new ConflictError({ status: 409, code: 'quote_consumed', message: 'used' }).reason).toBeNull();
     expect(new ConflictError({ status: 409, code: 'conflict', message: 'x', details: { reason: 7 } }).reason).toBeNull();
     expect(new ConflictError({ status: 409, code: 'conflict', message: 'x', details: ['plan_active'] }).reason).toBeNull();
+  });
+});
+
+describe('API 1.22.0 to 1.24.25', () => {
+  const pid = 'proj_' + 'a'.repeat(32);
+  /** The shape of `project_json` in `projects/service.py` of the server. */
+  const project = (over: Partial<Project> = {}): Project => ({
+    id: pid,
+    name: 'Clinic North',
+    is_default: false,
+    status: 'active',
+    created_by: 'user:usr_1',
+    created_at: '2026-11-28T09:00:00Z',
+    updated_at: '2026-11-28T09:00:00Z',
+    archived_at: null,
+    ...over,
+  });
+  /** The shape of `submission_json` in `numbers/requirements.py` of the server. */
+  const submission = (over: Partial<RequirementSubmission> = {}): RequirementSubmission => ({
+    id: 'nrs_1',
+    environment: 'test',
+    country: 'SE',
+    number_type: 'local',
+    label: 'Stockholm office',
+    status: 'draft',
+    requirements: [
+      {
+        id: 'sandbox-se-local-id',
+        name: 'Passport or ID',
+        field_type: 'document',
+        description: 'A copy of an identity document, PDF or image.',
+        example: null,
+        provided: false,
+      },
+    ],
+    values: {},
+    documents: [],
+    complete: false,
+    review_reason: null,
+    rejected_by: null,
+    checks: [],
+    checked_at: null,
+    submitted_at: null,
+    delete_after: null,
+    created_at: '2026-11-28T09:00:00Z',
+    updated_at: '2026-11-28T09:00:00Z',
+    ...over,
+  });
+  const report = (over: Partial<UsageReport> = {}): UsageReport => ({
+    environment: 'live',
+    from: '2026-12-01',
+    to: '2026-12-31',
+    group_by: ['month'],
+    currency: 'USD',
+    items: [],
+    totals: { pages: 0, jobs: 0, amount_micro: 0 },
+    ...over,
+  });
+  const order: NumberOrder = {
+    id: 'nor_1',
+    environment: 'test',
+    status: 'awaiting_documents',
+    e164: '+46812345678',
+    country: 'SE',
+    number_type: 'local',
+    number_id: null,
+    number: null,
+    provider: 'sandbox',
+    recurring_charge_micro: 2_000_000,
+    recurring_period: 'month',
+    first_month_hold_micro: 2_000_000,
+    currency: 'USD',
+    error: null,
+    created_at: '2026-11-28T09:00:00Z',
+    completed_at: null,
+    requirement_submission_id: 'nrs_1',
+  };
+
+  it('lists, makes, renames and archives a project, and reads its usage', async () => {
+    const seen: string[] = [];
+    const record = async (request: Request) => {
+      const url = new URL(request.url);
+      seen.push(`${request.method} ${url.pathname}${url.search} ${await request.text()} ${request.headers.get('idempotency-key')?.length ?? '-'}`);
+    };
+    server.use(
+      http.get(`${BASE}/v1/projects`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json({ items: [project(), project({ is_default: true })] });
+      }),
+      http.post(`${BASE}/v1/projects`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json(project(), { status: 201 });
+      }),
+      http.patch(
+        `${BASE}/v1/projects/${pid}`,
+        sequence(
+          () => HttpResponse.json(project({ name: 'Clinic South' })),
+          () =>
+            HttpResponse.json(apiError('conflict', "release the project's numbers first", { reason: 'active_numbers' }), {
+              status: 409,
+            }),
+        ),
+      ),
+      http.get(`${BASE}/v1/projects/${pid}`, () => HttpResponse.json(project({ status: 'archived', archived_at: '2026-12-01T00:00:00Z' }))),
+      http.get(`${BASE}/v1/projects/${pid}/usage`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json(report({ items: [{ month: '2026-12', pages: 4, jobs: 3, amount_micro: 156000 }] }));
+      }),
+    );
+    const ffa = client();
+    expect((await ffa.projects.list({ include_archived: true })).items.map((p) => p.is_default)).toEqual([false, true]);
+    expect((await ffa.projects.create({ name: 'Clinic North' })).id).toBe(pid);
+    expect((await ffa.projects.update(pid, { name: 'Clinic South' })).name).toBe('Clinic South');
+    const refused = await ffa.projects.update(pid, { archived: true }).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(ConflictError);
+    expect(refused).toMatchObject({ reason: 'active_numbers' });
+    expect((await ffa.projects.get(pid)).archived_at).toBe('2026-12-01T00:00:00Z');
+    const usage = await ffa.projects.usage(pid, { from: '2026-12-01', to: '2026-12-31', interval: 'month' });
+    expect(usage.items[0]?.month).toBe('2026-12');
+    expect(seen).toEqual([
+      'GET /v1/projects?include_archived=true  -',
+      'POST /v1/projects {"name":"Clinic North"} 36',
+      `GET /v1/projects/${pid}/usage?from=2026-12-01&to=2026-12-31&interval=month  -`,
+    ]);
+  });
+
+  it('binds a key and a webhook to a project, and reads the balance of a bound key', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(`${BASE}/v1/api-keys`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(
+          {
+            id: 'key_1',
+            label: 'clinic',
+            prefix: 'ffa_test_aaaaaaaa',
+            environment: 'test',
+            project_id: pid,
+            project_bound: true,
+            agent_id: null,
+            scopes: ['fax:send'],
+            created_at: '2026-11-28T09:00:00Z',
+            last_used_at: null,
+            expires_at: null,
+            revoked_at: null,
+            rotated_from_id: null,
+            secret: 'ffa_test_' + 'a'.repeat(43),
+          },
+          { status: 201 },
+        );
+      }),
+      http.post(`${BASE}/v1/webhooks`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(
+          {
+            id: 'wh_1',
+            url: 'https://example.com/hooks/fax',
+            project_id: pid,
+            description: null,
+            event_types: ['fax.delivered'],
+            status: 'active',
+            failing: false,
+            previous_secret_expires_at: null,
+            created_at: '2026-11-28T09:00:00Z',
+            updated_at: '2026-11-28T09:00:00Z',
+            secret: 'whsec_fixture',
+          },
+          { status: 201 },
+        );
+      }),
+      http.get(
+        `${BASE}/v1/balance`,
+        sequence(
+          () =>
+            HttpResponse.json({
+              environment: 'live',
+              currency: 'USD',
+              available_micro: null,
+              held_micro: 39000,
+              held_jobs: 1,
+              top_up_url: null,
+              scope: 'project',
+              project_id: pid,
+              budgets: [],
+            }),
+          () => HttpResponse.json({ environment: 'test', currency: 'USD', available_micro: 100000000, held_micro: 0 }),
+        ),
+      ),
+    );
+    const ffa = client();
+    expect((await ffa.identity.createApiKey({ label: 'clinic', environment: 'test', scopes: ['fax:send'], project_id: pid })).project_bound).toBe(true);
+    expect((await ffa.webhooks.create({ url: 'https://example.com/hooks/fax', project_id: pid })).project_id).toBe(pid);
+    expect(bodies).toEqual([
+      { label: 'clinic', environment: 'test', scopes: ['fax:send'], project_id: pid },
+      { url: 'https://example.com/hooks/fax', project_id: pid },
+    ]);
+    const bound = await ffa.billing.balance();
+    expect(bound).toMatchObject({ scope: 'project', available_micro: null, project_id: pid, budgets: [] });
+    const wallet = await ffa.billing.balance();
+    expect(wallet.available_micro).toBe(100000000);
+    expect(wallet.scope).toBeUndefined();
+  });
+
+  it('hands in the documents of a number in Sweden and orders it', async () => {
+    const seen: string[] = [];
+    const record = async (request: Request) => {
+      const url = new URL(request.url);
+      seen.push(`${request.method} ${url.pathname}${url.search} ${await request.text()}`);
+    };
+    server.use(
+      http.get(`${BASE}/v1/number-requirements`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json({
+          country: 'SE',
+          number_type: 'local',
+          items: submission().requirements.map(({ provided: _provided, ...r }) => r),
+          note: 'Test list: made-up fields of the same shape.',
+        });
+      }),
+      http.post(`${BASE}/v1/requirement-submissions`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json(submission(), { status: 201 });
+      }),
+      http.get(`${BASE}/v1/requirement-submissions`, () => HttpResponse.json({ items: [submission()] })),
+      http.get(`${BASE}/v1/requirement-submissions/nrs_1`, () => HttpResponse.json(submission({ complete: true }))),
+      http.patch(`${BASE}/v1/requirement-submissions/nrs_1`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json(submission());
+      }),
+      http.post(`${BASE}/v1/requirement-submissions/nrs_1/documents`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json(submission(), { status: 201 });
+      }),
+      http.post(`${BASE}/v1/requirement-submissions/nrs_1/review-requests`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json(submission({ status: 'submitted' }));
+      }),
+      http.post(`${BASE}/v1/number-orders`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json(order, { status: 201 });
+      }),
+      http.post(
+        `${BASE}/v1/number-orders/nor_1/cancellations`,
+        sequence(
+          () => HttpResponse.json({ ...order, status: 'canceled' }),
+          () => HttpResponse.json(apiError('conflict', 'this order no longer waits for its documents'), { status: 409 }),
+        ),
+      ),
+    );
+    const ffa = client();
+    const needed = await ffa.numbers.requirements({ country: 'SE', type: 'local' });
+    expect(needed.items.map((r) => r.field_type)).toEqual(['document']);
+    expect((await ffa.numbers.createRequirementSubmission({ country: 'SE', number_type: 'local' })).status).toBe('draft');
+    await ffa.numbers.updateRequirementSubmission('nrs_1', { values: { 'sandbox-se-local-name': 'Acme Records AB' } });
+    const pdf = new TextEncoder().encode('%PDF-1.7');
+    await ffa.numbers.uploadRequirementDocument('nrs_1', { requirement_id: 'sandbox-se-local-id', data: pdf, filename: 'passport.pdf' });
+    await ffa.numbers.uploadRequirementDocument('nrs_1', { requirement_id: 'sandbox-se-local-id', content_base64: 'JVBERi0xLjc=' });
+    expect((await ffa.numbers.submitRequirementSubmission('nrs_1')).status).toBe('submitted');
+    expect((await ffa.numbers.listRequirementSubmissions()).items).toHaveLength(1);
+    expect((await ffa.numbers.getRequirementSubmission('nrs_1')).complete).toBe(true);
+    const placed = await ffa.numbers.createOrder({ e164: '+46812345678', requirement_submission_id: 'nrs_1' });
+    expect(placed).toMatchObject({ status: 'awaiting_documents', requirement_submission_id: 'nrs_1' });
+    expect((await ffa.numbers.cancelOrder('nor_1')).status).toBe('canceled');
+    expect(await ffa.numbers.cancelOrder('nor_1').catch((e: unknown) => e)).toBeInstanceOf(ConflictError);
+    expect(seen).toEqual([
+      'GET /v1/number-requirements?country=SE&type=local ',
+      'POST /v1/requirement-submissions {"country":"SE","number_type":"local"}',
+      'PATCH /v1/requirement-submissions/nrs_1 {"values":{"sandbox-se-local-name":"Acme Records AB"}}',
+      'POST /v1/requirement-submissions/nrs_1/documents {"requirement_id":"sandbox-se-local-id","filename":"passport.pdf","content_base64":"JVBERi0xLjc="}',
+      'POST /v1/requirement-submissions/nrs_1/documents {"requirement_id":"sandbox-se-local-id","content_base64":"JVBERi0xLjc="}',
+      'POST /v1/requirement-submissions/nrs_1/review-requests ',
+      'POST /v1/number-orders {"e164":"+46812345678","requirement_submission_id":"nrs_1"}',
+    ]);
+  });
+
+  it('encodes a large document to base64 without running out of stack', async () => {
+    const { toBase64 } = await import('../src/client.js');
+    const bytes = new Uint8Array(3 * 0x8000 + 7).map((_, i) => i % 251);
+    expect(toBase64(bytes)).toBe(Buffer.from(bytes).toString('base64'));
+    expect(toBase64(bytes.buffer)).toBe(Buffer.from(bytes).toString('base64'));
+  });
+
+  it('reads the billing rate, the 3-D Secure page of a top-up and usage by agent', async () => {
+    const tid = 'tus_' + '8'.repeat(32);
+    const waiting = {
+      id: tid,
+      environment: 'live',
+      kind: 'auto',
+      amount_micro: 10_000_000,
+      currency: 'USD',
+      status: 'action_required',
+      url: null,
+      stripe_session_id: null,
+      stripe_payment_intent_id: 'pi_fixture',
+      auto_topup_id: 'atu_1',
+      error: null,
+      created_at: '2026-11-23T08:00:00Z',
+      expires_at: null,
+      completed_at: null,
+      action_required_at: '2026-11-23T08:00:00Z',
+      checkout_status: null,
+    };
+    let key: string | null = null;
+    let query = '';
+    server.use(
+      http.get(`${BASE}/v1/billing-rate`, () => HttpResponse.json({ rate: null })),
+      http.post(`${BASE}/v1/topup-sessions/${tid}/authenticate`, ({ request }) => {
+        key = request.headers.get('idempotency-key');
+        return HttpResponse.json({ url: 'https://bank.example.test/3ds/1', topup_session: waiting });
+      }),
+      http.get(`${BASE}/v1/usage`, ({ request }) => {
+        query = new URL(request.url).search;
+        return HttpResponse.json(report({ group_by: ['agent'], items: [{ agent_id: 'agt_1', pages: 2, jobs: 2, amount_micro: 78000 }] }));
+      }),
+    );
+    const ffa = client();
+    expect((await ffa.billing.getRate()).rate).toBeNull();
+    const page = await ffa.billing.authenticateTopupSession(tid, { idempotencyKey: 'k-3ds' });
+    expect(page.url).toBe('https://bank.example.test/3ds/1');
+    expect(page.topup_session).toMatchObject({ status: 'action_required', action_required_at: '2026-11-23T08:00:00Z' });
+    expect(key).toBe('k-3ds');
+    expect((await ffa.billing.usage({ group_by: 'agent', agent_id: 'agt_1' })).items[0]?.agent_id).toBe('agt_1');
+    expect(query).toBe('?group_by=agent&agent_id=agt_1');
+  });
+
+  it('names the environment of a wallet refusal, absent from an older server', async () => {
+    server.use(
+      http.post(
+        `${BASE}/v1/faxes`,
+        sequence(
+          () =>
+            HttpResponse.json(
+              apiError('insufficient_balance', 'the wallet does not cover this fax; top up first', {
+                needed_micro: 39000,
+                top_up_url: 'https://app.faxforagents.com/app/billing',
+                environment: 'test',
+              }),
+              { status: 402 },
+            ),
+          () =>
+            HttpResponse.json(
+              apiError('insufficient_balance', 'the wallet does not cover this fax; top up first', {
+                available_micro: 0,
+                needed_micro: 39000,
+              }),
+              { status: 402 },
+            ),
+        ),
+      ),
+    );
+    const test = await client().faxes.create({ quote_id: 'quote_1' }).catch((e: unknown) => e);
+    expect(test).toBeInstanceOf(PaymentRequiredError);
+    expect(test).toMatchObject({ environment: 'test', topUpUrl: 'https://app.faxforagents.com/app/billing' });
+    const older = await client().faxes.create({ quote_id: 'quote_1' }).catch((e: unknown) => e);
+    expect((older as PaymentRequiredError).environment).toBeNull();
+    expect(new PaymentRequiredError({ status: 402, code: 'insufficient_balance', message: 'x' }).environment).toBeNull();
+    expect(new PaymentRequiredError({ status: 402, code: 'insufficient_balance', message: 'x', details: { environment: 1 } }).environment).toBeNull();
   });
 });

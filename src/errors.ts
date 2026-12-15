@@ -67,12 +67,22 @@ export class AuthenticationError extends APIError {}
 export class PaymentRequiredError extends APIError {
   /**
    * `details.top_up_url`: the dashboard page where a person adds funds, else null. A key cannot top up.
-   * Servers send it since API 1.17.0.
+   * Servers send it since API 1.17.0. Test credit cannot be bought, so the page is for a person only when
+   * `environment` is `live`.
    */
   get topUpUrl(): string | null {
     const details = this.details as { top_up_url?: unknown } | null | undefined;
     const url = details && typeof details === 'object' ? details.top_up_url : null;
     return typeof url === 'string' ? url : null;
+  }
+  /**
+   * `details.environment`: `live` or `test`, the environment of the key that asked, else null. A test
+   * wallet is never topped up with money. Servers send it since API 1.24.24.
+   */
+  get environment(): string | null {
+    const details = this.details as { environment?: unknown } | null | undefined;
+    const value = details && typeof details === 'object' ? details.environment : null;
+    return typeof value === 'string' ? value : null;
   }
   /**
    * `details.one_time_offer` when the server sent one, else null. Present when this exact send can be

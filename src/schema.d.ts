@@ -277,8 +277,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Open the Stripe customer portal (cards, invoices, the subscription) */
+        /** Open the billing portal (cards, invoices, the subscription) */
         post: operations["create_portal_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the organization's agreement or coupon rate */
+        get: operations["get_billing_rate"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -984,7 +1001,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Stripe invoices and receipts (hosted links) */
+        /** Invoices and receipts (hosted links) */
         get: operations["list_invoices"];
         put?: never;
         post?: never;
@@ -1001,7 +1018,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One Stripe invoice */
+        /** One invoice */
         get: operations["get_invoice"];
         put?: never;
         post?: never;
@@ -1018,7 +1035,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Stripe's receipt for a paid invoice */
+        /** The card receipt for a paid invoice */
         get: operations["get_invoice_receipt"];
         put?: never;
         post?: never;
@@ -1152,6 +1169,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/number-orders/{order_id}/cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an order that waits for its documents
+         * @description Cancels an order of a number in SE, GB or DE that waits for its documents. It must still be awaiting_documents or in_review and not sent to the carrier. Its first-month hold is released and nothing is charged. Any other order answers 409 conflict. An order left awaiting_documents for 30 days is canceled the same way.
+         */
+        post: operations["cancel_number_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/number-orders/{order_id}/dismissals": {
         parameters: {
             query?: never;
@@ -1166,6 +1203,23 @@ export interface paths {
          * @description Sets dismissed_at on an order that failed. The order stays in the list. An order that did not fail answers 409 conflict.
          */
         post: operations["dismiss_number_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/number-requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a number in a documents country asks for */
+        get: operations["get_number_requirements"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1848,6 +1902,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List projects (a key bound to a project sees its own) */
+        get: operations["list_projects"];
+        put?: never;
+        /** Create a project for one of your customers */
+        post: operations["create_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a project */
+        get: operations["get_project"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename or archive a project */
+        patch: operations["update_project"];
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Faxes, pages and spend of one project per day or month
+         * @description The usage of one project in the caller's environment, from the same rollup as GET /v1/usage, grouped by UTC day or month and by direction: jobs is the number of faxes sent (outbound) or received (inbound).
+         */
+        get: operations["get_project_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/records/audit.csv": {
         parameters: {
             query?: never;
@@ -1882,6 +1992,82 @@ export interface paths {
         get: operations["get_fax_history_csv"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requirement-submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your requirement submissions */
+        get: operations["list_requirement_submissions"];
+        put?: never;
+        /** Start the holder's details for a number */
+        post: operations["create_requirement_submission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requirement-submissions/{submission_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One requirement submission */
+        get: operations["get_requirement_submission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Fill in values of a draft or of a rejected submission */
+        patch: operations["update_requirement_submission"];
+        trace?: never;
+    };
+    "/v1/requirement-submissions/{submission_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a document for a field of a draft
+         * @description A PDF, JPEG or PNG of at most 10 MiB, as base64 in content_base64. A second upload for the same field replaces the first. The file is stored encrypted and is never served back as a link.
+         */
+        post: operations["upload_requirement_document"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requirement-submissions/{submission_id}/review-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a complete draft to the automated checks
+         * @description Every field needs a value or a document. Our automated checks run at once and the result comes as a number_documents.reviewed event and by mail. When every check passes, the carrier reviews it. An order that names the submission moves from awaiting_documents to in_review.
+         */
+        post: operations["submit_requirement_submission"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2049,7 +2235,7 @@ export interface paths {
         put?: never;
         /**
          * Open a hosted Checkout for the Agent workspace subscription
-         * @description Answers the address of Stripe's payment page for the plan. It is refused with 409 while the plan is active or a Checkout of it is still open, so the plan is never paid twice.
+         * @description Answers the address of the secure payment page for the plan. It is refused with 409 while the plan is active or a Checkout of it is still open, so the plan is never paid twice.
          */
         post: operations["create_subscription_checkout"];
         delete?: never;
@@ -2093,6 +2279,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/topup-sessions/{topup_session_id}/authenticate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the cardholder to their bank to confirm an automatic top-up (3-D Secure)
+         * @description For a top-up with status action_required: the card's bank asked the cardholder to confirm an automatic top-up. The answer's url is the secure payment page for that confirmation. Send the person there in a browser. That page brings them back to the top-up's page, and the wallet is credited once the bank confirms. Only a person can confirm, so an agent's key is refused. A top-up already paid answers with url null. Any other top-up answers 409.
+         */
+        post: operations["authenticate_topup_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/topup-sessions/{topup_session_id}/cancel": {
         parameters: {
             query?: never;
@@ -2120,7 +2326,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Stripe's receipt for a paid top-up (manual, setup or automatic) */
+        /** The card receipt for a paid top-up (manual, setup or automatic) */
         get: operations["get_topup_receipt"];
         put?: never;
         post?: never;
@@ -2208,7 +2414,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Usage rollups by day, direction, destination and project */
+        /**
+         * Usage rollups by day or month, direction, destination, project and agent
+         * @description group_by takes a comma-separated subset of day, month, direction, route, project and agent. Without it the answer groups by day, direction, route and project. Grouping or filtering by agent counts sent faxes only, from the jobs themselves: a received fax has no agent. A key bound to a project reads its own project only.
+         */
         get: operations["get_usage"];
         put?: never;
         post?: never;
@@ -2428,6 +2637,11 @@ export interface components {
             name: string;
             /** Policy Ids */
             policy_ids: string[];
+            /**
+             * Project Bound
+             * @description true when the agent and its keys act only inside project_id.
+             */
+            project_bound?: boolean;
             /** Project Id */
             project_id: string | null;
             /** Purpose */
@@ -2506,6 +2720,11 @@ export interface components {
             name: string;
             /** Policy Ids */
             policy_ids?: string[];
+            /**
+             * Project Id
+             * @description Bind the agent, and every key it gets, to this project. Omit for an organization-wide agent. A key bound to a project creates its agents in that project.
+             */
+            project_id?: string | null;
             /**
              * Purpose
              * @description Shown to humans, never evaluated.
@@ -2602,6 +2821,11 @@ export interface components {
             last_used_at: string | null;
             /** Prefix */
             prefix: string;
+            /**
+             * Project Bound
+             * @description true when the key acts only inside project_id. false is the organization-wide view, which every key made before projects keeps.
+             */
+            project_bound?: boolean;
             /** Project Id */
             project_id: string | null;
             /** Revoked At */
@@ -2630,6 +2854,11 @@ export interface components {
             expires_in_days?: number | null;
             /** Label */
             label: string;
+            /**
+             * Project Id
+             * @description Bind the key to this project: it sees and creates only that project's faxes, documents, numbers, inbox and usage. Omit for an organization-wide key. A key bound to a project mints only keys bound to the same project.
+             */
+            project_id?: string | null;
             /**
              * Scopes
              * @description Omit for the default agent set; '*' for all.
@@ -2669,6 +2898,11 @@ export interface components {
             last_used_at: string | null;
             /** Prefix */
             prefix: string;
+            /**
+             * Project Bound
+             * @description true when the key acts only inside project_id. false is the organization-wide view, which every key made before projects keeps.
+             */
+            project_bound?: boolean;
             /** Project Id */
             project_id: string | null;
             /** Revoked At */
@@ -2819,7 +3053,10 @@ export interface components {
             id: string;
             /** Pages Sent */
             pages_sent: number;
-            /** Provider */
+            /**
+             * Provider
+             * @description Who carried it: carrier for a live fax line, sandbox for a test key. It never names the carrier.
+             */
             provider: string;
             /** Provider Ref */
             provider_ref: string | null;
@@ -2827,6 +3064,11 @@ export interface components {
             started_at: string;
             /** Status */
             status: string;
+            /**
+             * Transmitted Sha256
+             * @description SHA-256 of the file this attempt sent. Each attempt builds its own file with its own time and sending number. Null on attempts made before 2026-11-27.
+             */
+            transmitted_sha256?: string | null;
         } & {
             [key: string]: unknown;
         };
@@ -2840,7 +3082,8 @@ export interface components {
         /**
          * AutoSendSetting
          * @description The organization's auto-send setting for one environment: Settings, Connected apps, "Let connected
-         *     apps send without asking". Stored as the managed policy ``policy_id`` (docs/APPROVALS.md).
+         *     apps send without asking". Stored as the managed policy ``policy_id``. The setting is described at
+         *     https://faxforagents.com/docs/chatgpt-send-within-limits/.
          */
         AutoSendSetting: {
             /**
@@ -2887,6 +3130,11 @@ export interface components {
         };
         /** AutoTopup */
         AutoTopup: {
+            /**
+             * Action Required Session Id
+             * @description An automatic top-up waiting for the cardholder to confirm it with their bank (3-D Secure). While it waits, the card is not charged again.
+             */
+            action_required_session_id?: string | null;
             /** Amount Micro */
             amount_micro: number;
             /** Created At */
@@ -2958,12 +3206,25 @@ export interface components {
          *       "available_micro": 100000000,
          *       "held_micro": 0,
          *       "held_jobs": 0,
-         *       "top_up_url": "https://app.faxforagents.com/app/billing"
+         *       "top_up_url": "https://app.faxforagents.com/app/billing",
+         *       "scope": "organization",
+         *       "project_id": null,
+         *       "budgets": null
          *     }
          */
         Balance: {
-            /** Available Micro */
-            available_micro: number;
+            /**
+             * Available Micro
+             * @description What the caller may spend now. For scope organization the wallet. For scope project the least that the project's budgets leave, or null when no budget is set on the project or its agent.
+             */
+            available_micro: number | null;
+            /**
+             * Budgets
+             * @description Scope project only: the budgets of the project and of its agent, with what each has left.
+             */
+            budgets?: {
+                [key: string]: unknown;
+            }[] | null;
             /** Currency */
             currency: string;
             /**
@@ -2979,10 +3240,75 @@ export interface components {
             /** Held Micro */
             held_micro: number;
             /**
+             * Project Id
+             * @description Set for scope project.
+             */
+            project_id?: string | null;
+            /**
+             * Scope
+             * @description organization: the wallet itself. project: the view of a key bound to a project, which never reads the wallet. available_micro is then what the project's budgets leave, null without one. held_micro and held_jobs count the project's own faxes.
+             * @enum {string}
+             */
+            scope?: "organization" | "project";
+            /**
              * Top Up Url
              * @description The dashboard page where a person adds funds to the wallet. A key cannot top up.
              */
             top_up_url?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** BillingRate */
+        BillingRate: {
+            /** @description The organization's active agreement or coupon rate and its state, or null. */
+            rate: components["schemas"]["BillingRateTerms"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** BillingRateTerms */
+        BillingRateTerms: {
+            /** Currency */
+            currency: string;
+            /** Effective From */
+            effective_from: string;
+            /** Effective Until */
+            effective_until?: string | null;
+            /** Excluded Destinations */
+            excluded_destinations?: {
+                [key: string]: string;
+            }[] | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @default agreement
+             * @enum {string}
+             */
+            kind: "agreement" | "coupon";
+            /**
+             * Number Monthly Discount Ppm
+             * @description Off the monthly price of a number, in parts per million.
+             */
+            number_monthly_discount_ppm: number;
+            /** Price Version */
+            price_version: string;
+            /**
+             * Prices
+             * @description The live prices of the domestic routes with the rate, beside the prices without it.
+             */
+            prices: components["schemas"]["RatePrice"][];
+            /**
+             * Receive Discount Ppm
+             * @description Off the price of a received page, in parts per million.
+             */
+            receive_discount_ppm: number;
+            /**
+             * Send Discount Ppm
+             * @description Off the price of a sent page, in parts per million.
+             */
+            send_discount_ppm: number;
+            /** Status */
+            status?: string | null;
         } & {
             [key: string]: unknown;
         };
@@ -3166,7 +3492,10 @@ export interface components {
             };
             /** Price Version */
             price_version: string;
-            /** Provider */
+            /**
+             * Provider
+             * @description carrier when live keys reach a fax line, sandbox for a test key, none when this server has no live carrier. It never names the carrier.
+             */
             provider: string;
             /** Rates */
             rates: {
@@ -3259,6 +3588,11 @@ export interface components {
             note: string | null;
             /** Orderable Now */
             orderable_now: string[];
+            /**
+             * Orderable With Documents
+             * @description Countries where a number is ordered with the holder's details and documents. We check them before the order goes to the carrier.
+             */
+            orderable_with_documents?: string[];
             /** Outbound */
             outbound: {
                 [key: string]: unknown;
@@ -3823,7 +4157,10 @@ export interface components {
              * @enum {string}
              */
             kind: "extract" | "classify" | "summarize";
-            /** Models */
+            /**
+             * Models
+             * @description The readers that ran. engine is live, sandbox for a test key, off when reading is switched off, or null before a run. fast and strong are the words fast and strong, never a model's name. answered_by says which reader's answer the output holds, or null. pages_fast and pages_strong count the pages each one read.
+             */
             models: {
                 [key: string]: unknown;
             };
@@ -3903,7 +4240,10 @@ export interface components {
             fast_read?: boolean;
             /** Language */
             language?: string | null;
-            /** Model */
+            /**
+             * Model
+             * @description Which reader's text the page keeps: fast, or strong when the page went to the strong reader and it did better. Never a model's name.
+             */
             model: string;
             /** Page */
             page: number;
@@ -4072,7 +4412,7 @@ export interface components {
             environment: "live" | "test";
             /**
              * Evidence
-             * @description The carrier's evidence once delivered or partial; null before.
+             * @description What the carrier reported once the fax was delivered or partly delivered. Null before. The keys: provider, status, page_count, call_duration_secs, to, from, occurred_at, verified_at, event_id and body_sha256 (the SHA-256 of the carrier's signed report, which we keep). A test fax carries the simulator's own keys, such as pages_sent, pages_total, remote_station_id and completed_at. It never names the carrier.
              */
             evidence?: {
                 [key: string]: unknown;
@@ -4096,7 +4436,10 @@ export interface components {
              * @description The version of the delegated policy that allowed this send. A version never changes, so it shows the limits the send was allowed under. Null when no policy decided the send.
              */
             policy_version_id?: string | null;
-            /** Provider */
+            /**
+             * Provider
+             * @description Who carried it: carrier for a live fax line, sandbox for a test key. It never names the carrier.
+             */
             provider: string;
             /** Provider Ref */
             provider_ref: string | null;
@@ -4120,7 +4463,10 @@ export interface components {
             state: "queued" | "active" | "partial" | "failed" | "unknown" | "delivered";
             /** To */
             to: string;
-            /** Transmitted Sha256 */
+            /**
+             * Transmitted Sha256
+             * @description SHA-256 of the file the last attempt sent. Each attempt's own hash is on its attempt.
+             */
             transmitted_sha256: string | null;
             /** Updated At */
             updated_at: string;
@@ -4159,6 +4505,11 @@ export interface components {
             org_id: string;
             /** Organization */
             organization: string;
+            /**
+             * Revoke Reason
+             * @description Why a revoked grant ended. superseded: the app connected again, and this was its least recently used connection beyond five. expired: no token or code of it works any more. client: the app revoked it. replay: a used refresh token came back. The others are user, admin, membership and member_removed.
+             */
+            revoke_reason?: string | null;
             /** Revoked At */
             revoked_at: string | null;
             /** Scopes */
@@ -4474,8 +4825,13 @@ export interface components {
                 code: "insufficient_balance";
                 correlation_id: string;
                 details: {
-                    /** @description What the wallet holds that is not on hold. */
-                    available_micro: number;
+                    /** @description What the wallet holds that is not on hold. Left out for a key bound to a project, which never reads the wallet. */
+                    available_micro?: number;
+                    /**
+                     * @description The environment of the key that asked. Test credit cannot be bought, so top_up_url is for a person only on a live refusal.
+                     * @enum {string}
+                     */
+                    environment?: "live" | "test";
                     /** @description What this fax holds. */
                     needed_micro: number;
                     /** @description The card path for this exact send, present when it qualifies: the one-time product is open, the key is live, the route is sold one fax at a time and the document is within the page cap. Pass the quote to POST /v1/one-time-sends/from-quote. A pointer, never a promise: the create runs every check again. */
@@ -4525,6 +4881,11 @@ export interface components {
             country: string;
             /** Currency */
             currency: string;
+            /**
+             * Documents Required
+             * @description True when an order of this number needs the holder's details and documents first.
+             */
+            documents_required?: boolean;
             /** E164 */
             e164: string;
             /** Locality */
@@ -4834,7 +5195,15 @@ export interface components {
             recurring_charge_micro: number;
             /** Recurring Period */
             recurring_period: string;
-            /** Status */
+            /**
+             * Requirement Submission Id
+             * @description The holder's details the order waits on, for a number in SE, GB or DE.
+             */
+            requirement_submission_id?: string | null;
+            /**
+             * Status
+             * @description pending, active, failed or canceled. A number in SE, GB or DE also has awaiting_documents (its requirement submission is a draft), in_review (we or the carrier check the documents) and rejected (see error; the first-month hold is released).
+             */
             status: string;
         } & {
             [key: string]: unknown;
@@ -4854,10 +5223,20 @@ export interface components {
             /** Label */
             label?: string | null;
             /**
+             * Number Type
+             * @description Optional. The server tells the type from the number itself. When it is given it must be that type, or the order answers 422.
+             */
+            number_type?: ("local" | "toll_free" | "national") | null;
+            /**
              * Project Id
              * @description Inbound faxes are filed under this project.
              */
             project_id?: string | null;
+            /**
+             * Requirement Submission Id
+             * @description Required for a number in SE, GB or DE: the holder's details and documents (POST /v1/requirement-submissions). The order waits as awaiting_documents or in_review until they are accepted.
+             */
+            requirement_submission_id?: string | null;
         };
         /** NumberOrderList */
         NumberOrderList: {
@@ -5647,14 +6026,14 @@ export interface components {
             payment_intent_id: string;
             /**
              * Pdf Url
-             * @description The same receipt as a PDF, where Stripe has one: the receipt of a paid invoice, which a top-up paid in Checkout has. Null for a charge without an invoice, such as an automatic top-up: its receipt is the page at url.
+             * @description The same receipt as a PDF, when there is one: the receipt of a paid invoice, which a top-up paid in Checkout has. Null for a charge without an invoice, such as an automatic top-up: its receipt is the page at url.
              */
             pdf_url?: string | null;
             /** Topup Session Id */
             topup_session_id?: string | null;
             /**
              * Url
-             * @description Stripe's hosted receipt for the payment. It says what was paid and when.
+             * @description The hosted card receipt for the payment. It says what was paid and when.
              */
             url: string;
         } & {
@@ -5708,7 +6087,7 @@ export interface components {
             purpose?: string | null;
             /**
              * Rules
-             * @description See the PolicyRules schema in docs/APPROVALS.md.
+             * @description The rules of the policy. Each field is described at https://faxforagents.com/docs/policies/#the-rules.
              */
             rules: {
                 [key: string]: unknown;
@@ -6086,6 +6465,58 @@ export interface components {
             /** Number Id */
             number_id: string;
         };
+        /** Project */
+        Project: {
+            /** Archived At */
+            archived_at: string | null;
+            /** Created At */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Default
+             * @description The organization's own project, made with it. Never archived.
+             */
+            is_default: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @description active or archived.
+             */
+            status: string;
+            /** Updated At */
+            updated_at: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** ProjectCreate */
+        ProjectCreate: {
+            /**
+             * Name
+             * @description Unique in the organization, archived projects included. Your customer's name or id.
+             */
+            name: string;
+        };
+        /** ProjectList */
+        ProjectList: {
+            /** Items */
+            items: components["schemas"]["Project"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** ProjectUpdate */
+        ProjectUpdate: {
+            /**
+             * Archived
+             * @description true archives the project for good: its bound keys are revoked and its agents disabled. Refused while it holds numbers or has faxes in flight. false is refused once archived.
+             */
+            archived?: boolean | null;
+            /** Name */
+            name?: string | null;
+        };
         /**
          * Quote
          * @example {
@@ -6254,6 +6685,27 @@ export interface components {
              */
             to: string;
         };
+        /** RatePrice */
+        RatePrice: {
+            /** Label */
+            label: string;
+            /** List Number Monthly Micro */
+            list_number_monthly_micro?: number | null;
+            /** List Receive Per Page Micro */
+            list_receive_per_page_micro?: number | null;
+            /** List Send Per Page Micro */
+            list_send_per_page_micro: number;
+            /** Number Monthly Micro */
+            number_monthly_micro?: number | null;
+            /** Receive Per Page Micro */
+            receive_per_page_micro?: number | null;
+            /** Route */
+            route: string;
+            /** Send Per Page Micro */
+            send_per_page_micro: number;
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * Receipt
          * @example {
@@ -6363,7 +6815,10 @@ export interface components {
             one_time?: components["schemas"]["OneTimeJob"] | null;
             /** Pages Sent */
             pages_sent: number;
-            /** Provider */
+            /**
+             * Provider
+             * @description Who carried it: carrier for a live fax line, sandbox for a test key. It never names the carrier.
+             */
             provider: string;
             /**
              * Provider Ref
@@ -6381,7 +6836,10 @@ export interface components {
             state: string;
             /** To */
             to: string;
-            /** Transmitted Sha256 */
+            /**
+             * Transmitted Sha256
+             * @description SHA-256 of the file the last attempt sent. Each attempt's own hash is on its attempt.
+             */
             transmitted_sha256: string | null;
         } & {
             [key: string]: unknown;
@@ -6414,6 +6872,160 @@ export interface components {
             requested: boolean;
         } & {
             [key: string]: unknown;
+        };
+        /** Requirement */
+        Requirement: {
+            /** Description */
+            description?: string | null;
+            /** Example */
+            example?: string | null;
+            /**
+             * Field Type
+             * @description textual or datetime: a string value. address: an object value. document: an upload.
+             */
+            field_type: string;
+            /**
+             * Id
+             * @description The carrier's id of the field. Values and documents are keyed by it.
+             */
+            id: string;
+            /** Name */
+            name: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** RequirementDocumentCreate */
+        RequirementDocumentCreate: {
+            /**
+             * Content Base64
+             * @description The PDF, JPEG or PNG, base64, at most 10 MiB.
+             */
+            content_base64: string;
+            /**
+             * Filename
+             * @description The file's name, for you.
+             */
+            filename?: string | null;
+            /**
+             * Requirement Id
+             * @description The id of a document field of the submission.
+             */
+            requirement_id: string;
+        };
+        /** RequirementList */
+        RequirementList: {
+            /** Country */
+            country: string;
+            /** Items */
+            items: components["schemas"]["Requirement"][];
+            /** Note */
+            note: string;
+            /** Number Type */
+            number_type: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** RequirementSubmission */
+        RequirementSubmission: {
+            /** Checked At */
+            checked_at?: string | null;
+            /**
+             * Checks
+             * @description The automated checks of the last submit, each with its field and, when it failed, the reason. Fix the fields named and submit again.
+             */
+            checks?: components["schemas"]["SubmissionCheck"][];
+            /**
+             * Complete
+             * @description True when every field has a value or a document.
+             */
+            complete: boolean;
+            /** Country */
+            country: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * Delete After
+             * @description When these records are deleted. Null while a number ordered with them is held or an order waits on them. After the last such number is released they are kept two more years.
+             */
+            delete_after: string | null;
+            /** Documents */
+            documents: components["schemas"]["SubmissionDocument"][];
+            /**
+             * Environment
+             * @enum {string}
+             */
+            environment: "live" | "test";
+            /** Id */
+            id: string;
+            /** Label */
+            label: string | null;
+            /** Number Type */
+            number_type: string;
+            /**
+             * Rejected By
+             * @description checks (our automated checks) or carrier, once rejected.
+             */
+            rejected_by?: string | null;
+            /** Requirements */
+            requirements: components["schemas"]["SubmissionRequirement"][];
+            /** Review Reason */
+            review_reason: string | null;
+            /**
+             * Status
+             * @description draft: you fill it. submitted: our automated checks run. carrier_review: every check passed and the carrier reviews it. approved: the carrier accepted it. rejected: see checks and review_reason, fix the fields and submit again.
+             */
+            status: string;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Updated At */
+            updated_at: string;
+            /**
+             * Values
+             * @description The textual and address values, keyed by requirement id.
+             */
+            values: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** RequirementSubmissionCreate */
+        RequirementSubmissionCreate: {
+            /**
+             * Country
+             * @description SE, GB or DE.
+             */
+            country: string;
+            /**
+             * Label
+             * @description A name for you to find it by.
+             */
+            label?: string | null;
+            /**
+             * Number Type
+             * @description The type of the numbers it is for.
+             * @enum {string}
+             */
+            number_type: "local" | "national";
+        };
+        /** RequirementSubmissionList */
+        RequirementSubmissionList: {
+            /** Items */
+            items: components["schemas"]["RequirementSubmission"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** RequirementSubmissionUpdate */
+        RequirementSubmissionUpdate: {
+            /** Label */
+            label?: string | null;
+            /**
+             * Values
+             * @description By requirement id: a string for a textual or datetime field, null to clear one. An address is an object: street_address, extended_address, locality, administrative_area, postal_code and country_code, with business_name or first_name and last_name.
+             */
+            values?: {
+                [key: string]: unknown;
+            };
         };
         /** SandboxFixture */
         SandboxFixture: {
@@ -6561,7 +7173,10 @@ export interface components {
              * @enum {string}
              */
             environment: "live" | "test";
-            /** Provider */
+            /**
+             * Provider
+             * @description carrier when live keys reach a fax line, sandbox for a test key, none when this server has no live carrier. It never names the carrier.
+             */
             provider: string;
             /**
              * Status
@@ -6643,11 +7258,72 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** SubmissionCheck */
+        SubmissionCheck: {
+            /**
+             * Check
+             * @description completeness, file or consistency.
+             */
+            check: string;
+            /** Passed */
+            passed: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Requirement Id */
+            requirement_id?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** SubmissionDocument */
+        SubmissionDocument: {
+            /** Content Type */
+            content_type: string;
+            /** Created At */
+            created_at: string;
+            /** Filename */
+            filename: string | null;
+            /** Id */
+            id: string;
+            /** Requirement Id */
+            requirement_id: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** SubmissionRequirement */
+        SubmissionRequirement: {
+            /** Description */
+            description?: string | null;
+            /** Example */
+            example?: string | null;
+            /**
+             * Field Type
+             * @description textual or datetime: a string value. address: an object value. document: an upload.
+             */
+            field_type: string;
+            /**
+             * Id
+             * @description The carrier's id of the field. Values and documents are keyed by it.
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Provided
+             * @description True once this field has a value or a document.
+             */
+            provided: boolean;
+        } & {
+            [key: string]: unknown;
+        };
         /** Subscription */
         Subscription: {
             /**
              * Cancel At
-             * @description When Stripe is set to end the subscription. A cancel in the billing portal sets it to the end of the period and leaves cancel_at_period_end false.
+             * @description When the subscription is set to end. A cancel in the billing portal sets it to the end of the period and leaves cancel_at_period_end false.
              */
             cancel_at?: string | null;
             /** Cancel At Period End */
@@ -6723,6 +7399,17 @@ export interface components {
              */
             strong_model_if_below: number;
         };
+        /** TopupAuthentication */
+        TopupAuthentication: {
+            topup_session: components["schemas"]["TopupSession"];
+            /**
+             * Url
+             * @description The secure payment page where the cardholder confirms the payment with their bank. Send the person there, and that page brings them back to the top-up's page. Null when nothing is left to confirm: the payment went through, or is being processed.
+             */
+            url: string | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** TopupCreate */
         TopupCreate: {
             /**
@@ -6733,13 +7420,18 @@ export interface components {
         };
         /** TopupSession */
         TopupSession: {
+            /**
+             * Action Required At
+             * @description When the card's bank asked for confirmation of an automatic top-up.
+             */
+            action_required_at?: string | null;
             /** Amount Micro */
             amount_micro: number;
             /** Auto Topup Id */
             auto_topup_id: string | null;
             /**
              * Checkout Status
-             * @description Stripe's own state of the hosted Checkout, read from Stripe when a read of an open top-up asks with check_checkout=true. complete: the payment was made at Stripe, and the wallet is credited when Stripe's event arrives, usually within seconds. processing: the person finished at Stripe with a payment method that confirms later, such as a bank debit, which can take days. Null when not asked, when the top-up is not open (Stripe is asked about an open top-up only), or when Stripe could not be read.
+             * @description The hosted Checkout's own state, read from the card processor when a read of an open top-up asks with check_checkout=true. complete: the payment was made on the payment page, and the wallet is credited when the card processor's event arrives, usually within seconds. processing: the person finished on the payment page with a payment method that confirms later, such as a bank debit, which can take days. Null when not asked, when the top-up is not open, or when the card processor could not be read. Only an open top-up is asked about.
              */
             checkout_status?: ("open" | "complete" | "processing" | "expired") | null;
             /** Completed At */
@@ -6766,9 +7458,10 @@ export interface components {
             kind: "manual" | "auto" | "setup";
             /**
              * Status
+             * @description action_required: an automatic top-up the card's bank wants the cardholder to confirm (3-D Secure). Nothing was charged yet. POST /v1/topup-sessions/{id}/authenticate opens the secure payment page for it, and the wallet is credited once the bank confirms.
              * @enum {string}
              */
-            status: "open" | "completed" | "expired" | "canceled" | "failed";
+            status: "open" | "action_required" | "completed" | "expired" | "canceled" | "failed";
             /** Stripe Payment Intent Id */
             stripe_payment_intent_id: string | null;
             /** Stripe Session Id */
@@ -6913,6 +7606,11 @@ export interface components {
         };
         /** UsageItem */
         UsageItem: {
+            /**
+             * Agent Id
+             * @description With group_by agent: the agent that sent the faxes, null for other keys.
+             */
+            agent_id?: string | null;
             /** Amount Micro */
             amount_micro: number;
             /** Day */
@@ -6923,6 +7621,11 @@ export interface components {
             direction?: string | null;
             /** Jobs */
             jobs: number;
+            /**
+             * Month
+             * @description YYYY-MM, with group_by month.
+             */
+            month?: string | null;
             /** Pages */
             pages: number;
             /** Project Id */
@@ -6961,6 +7664,7 @@ export interface components {
          * @example {
          *       "id": "wh_01a1dba3fb7f70a2b6be610f4ee731d5",
          *       "url": "https://example.com/hooks/fax",
+         *       "project_id": null,
          *       "description": null,
          *       "event_types": [
          *         "fax.delivered",
@@ -6989,6 +7693,11 @@ export interface components {
             id: string;
             /** Previous Secret Expires At */
             previous_secret_expires_at: string | null;
+            /**
+             * Project Id
+             * @description The project whose events it receives. Null for every event.
+             */
+            project_id?: string | null;
             /** Status */
             status: string;
             /** Updated At */
@@ -7016,6 +7725,11 @@ export interface components {
              * @description Empty or omitted: every event type.
              */
             event_types?: string[] | null;
+            /**
+             * Project Id
+             * @description Send this webhook only the events of this project. Omit for every event of the organization. A key bound to a project always creates its webhooks in that project.
+             */
+            project_id?: string | null;
             /** Url */
             url: string;
         };
@@ -7042,6 +7756,7 @@ export interface components {
          * @example {
          *       "id": "wh_01a1dba3fb7f70a2b6be610f4ee731d5",
          *       "url": "https://example.com/hooks/fax",
+         *       "project_id": null,
          *       "description": null,
          *       "event_types": [
          *         "fax.delivered",
@@ -7071,6 +7786,11 @@ export interface components {
             id: string;
             /** Previous Secret Expires At */
             previous_secret_expires_at: string | null;
+            /**
+             * Project Id
+             * @description The project whose events it receives. Null for every event.
+             */
+            project_id?: string | null;
             /**
              * Secret
              * @description whsec_... Shown once. Verify webhook-signature with it.
@@ -7287,6 +8007,8 @@ export type AutoTopup = components['schemas']['AutoTopup'];
 export type AutoTopupCreate = components['schemas']['AutoTopupCreate'];
 export type AutoTopupList = components['schemas']['AutoTopupList'];
 export type Balance = components['schemas']['Balance'];
+export type BillingRate = components['schemas']['BillingRate'];
+export type BillingRateTerms = components['schemas']['BillingRateTerms'];
 export type BillingSettings = components['schemas']['BillingSettings'];
 export type BillingSettingsPatch = components['schemas']['BillingSettingsPatch'];
 export type Budget = components['schemas']['Budget'];
@@ -7398,11 +8120,23 @@ export type PortOrder = components['schemas']['PortOrder'];
 export type PortOrderCreate = components['schemas']['PortOrderCreate'];
 export type PortOrderList = components['schemas']['PortOrderList'];
 export type PortOutRequestCreate = components['schemas']['PortOutRequestCreate'];
+export type Project = components['schemas']['Project'];
+export type ProjectCreate = components['schemas']['ProjectCreate'];
+export type ProjectList = components['schemas']['ProjectList'];
+export type ProjectUpdate = components['schemas']['ProjectUpdate'];
 export type Quote = components['schemas']['Quote'];
 export type QuoteCreate = components['schemas']['QuoteCreate'];
+export type RatePrice = components['schemas']['RatePrice'];
 export type Receipt = components['schemas']['Receipt'];
 export type ReleaseRequest = components['schemas']['ReleaseRequest'];
 export type Requested = components['schemas']['Requested'];
+export type Requirement = components['schemas']['Requirement'];
+export type RequirementDocumentCreate = components['schemas']['RequirementDocumentCreate'];
+export type RequirementList = components['schemas']['RequirementList'];
+export type RequirementSubmission = components['schemas']['RequirementSubmission'];
+export type RequirementSubmissionCreate = components['schemas']['RequirementSubmissionCreate'];
+export type RequirementSubmissionList = components['schemas']['RequirementSubmissionList'];
+export type RequirementSubmissionUpdate = components['schemas']['RequirementSubmissionUpdate'];
 export type SandboxFixture = components['schemas']['SandboxFixture'];
 export type SandboxInboundCreate = components['schemas']['SandboxInboundCreate'];
 export type SandboxReset = components['schemas']['SandboxReset'];
@@ -7416,10 +8150,14 @@ export type ServiceStatus = components['schemas']['ServiceStatus'];
 export type SignedUrl = components['schemas']['SignedUrl'];
 export type StatementLine = components['schemas']['StatementLine'];
 export type StatementPage = components['schemas']['StatementPage'];
+export type SubmissionCheck = components['schemas']['SubmissionCheck'];
+export type SubmissionDocument = components['schemas']['SubmissionDocument'];
+export type SubmissionRequirement = components['schemas']['SubmissionRequirement'];
 export type Subscription = components['schemas']['Subscription'];
 export type SubscriptionCheckout = components['schemas']['SubscriptionCheckout'];
 export type SubscriptionList = components['schemas']['SubscriptionList'];
 export type SummaryCreate = components['schemas']['SummaryCreate'];
+export type TopupAuthentication = components['schemas']['TopupAuthentication'];
 export type TopupCreate = components['schemas']['TopupCreate'];
 export type TopupSession = components['schemas']['TopupSession'];
 export type TopupSessionPage = components['schemas']['TopupSessionPage'];
@@ -7745,15 +8483,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Not an id of this organization, or it was deleted (not_found). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
             413: components["responses"]["PayloadTooLarge"];
@@ -8236,6 +8966,39 @@ export interface operations {
             422: components["responses"]["UnprocessableContent"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    get_billing_rate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Not an id of this organization, or it was deleted (not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            410: components["responses"]["Gone"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     get_billing_settings: {
@@ -9495,7 +10258,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description The wallet does not cover this fax (insufficient_balance). details names available_micro and needed_micro, top_up_url where a person adds funds, and one_time_offer when the send can be paid by card instead. Nothing was held. */
+            /** @description The wallet does not cover this fax (insufficient_balance). details names needed_micro, available_micro unless the key is bound to a project, and environment, live or test. It names top_up_url where a person adds funds, and one_time_offer when the send can be paid by card instead. Nothing was held. */
             402: {
                 headers: {
                     [name: string]: unknown;
@@ -10410,7 +11173,7 @@ export interface operations {
                 country?: string;
                 limit?: number;
                 locality?: string | null;
-                type?: "local" | "toll_free";
+                type?: "local" | "toll_free" | "national";
             };
             header?: never;
             path?: never;
@@ -10550,6 +11313,38 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    cancel_number_order: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replay the first successful response for the same request within 24 hours. Reusing the idempotency header with a different request returns 409 idempotency_key_conflict. Responses include Idempotent-Replayed: true on replay. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberOrder"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     dismiss_number_order: {
         parameters: {
             query?: never;
@@ -10580,6 +11375,43 @@ export interface operations {
             410: components["responses"]["Gone"];
             422: components["responses"]["UnprocessableContent"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    get_number_requirements: {
+        parameters: {
+            query: {
+                country: string;
+                type?: "local" | "national";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Not an id of this organization, or it was deleted (not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     list_numbers: {
@@ -12239,6 +13071,194 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    list_projects: {
+        parameters: {
+            query?: {
+                /** @description Also list archived projects. */
+                include_archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Not an id of this organization, or it was deleted (not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            410: components["responses"]["Gone"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    create_project: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replay the first successful response for the same request within 24 hours. Reusing the idempotency header with a different request returns 409 idempotency_key_conflict. Responses include Idempotent-Replayed: true on replay. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Not an id of this organization, or it was deleted (not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    get_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            410: components["responses"]["Gone"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    update_project: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replay the first successful response for the same request within 24 hours. Reusing the idempotency header with a different request returns 409 idempotency_key_conflict. Responses include Idempotent-Replayed: true on replay. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The project cannot be archived yet. error.code is conflict and error.details.reason says why: "default_project" (the default project stays), "active_numbers" (release the project's numbers or move them to another project first) or "open_holds" (faxes of the project are still in flight). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            410: components["responses"]["Gone"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    get_project_usage: {
+        parameters: {
+            query?: {
+                /** @description First UTC day, YYYY-MM-DD. */
+                from?: string | null;
+                /** @description day or month. */
+                interval?: string;
+                /** @description Last UTC day, YYYY-MM-DD, included. */
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            410: components["responses"]["Gone"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     get_audit_csv: {
         parameters: {
             query?: {
@@ -12328,6 +13348,215 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            410: components["responses"]["Gone"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    list_requirement_submissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementSubmissionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Not an id of this organization, or it was deleted (not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            410: components["responses"]["Gone"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    create_requirement_submission: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replay the first successful response for the same request within 24 hours. Reusing the idempotency header with a different request returns 409 idempotency_key_conflict. Responses include Idempotent-Replayed: true on replay. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequirementSubmissionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementSubmission"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Not an id of this organization, or it was deleted (not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            410: components["responses"]["Gone"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    get_requirement_submission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementSubmission"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            410: components["responses"]["Gone"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    update_requirement_submission: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replay the first successful response for the same request within 24 hours. Reusing the idempotency header with a different request returns 409 idempotency_key_conflict. Responses include Idempotent-Replayed: true on replay. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequirementSubmissionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementSubmission"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    upload_requirement_document: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replay the first successful response for the same request within 24 hours. Reusing the idempotency header with a different request returns 409 idempotency_key_conflict. Responses include Idempotent-Replayed: true on replay. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequirementDocumentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementSubmission"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    submit_requirement_submission: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replay the first successful response for the same request within 24 hours. Reusing the idempotency header with a different request returns 409 idempotency_key_conflict. Responses include Idempotent-Replayed: true on replay. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementSubmission"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             410: components["responses"]["Gone"];
             422: components["responses"]["UnprocessableContent"];
             429: components["responses"]["TooManyRequests"];
@@ -12710,7 +13939,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
-            /** @description The plan cannot be bought twice. error.code is conflict and error.details.reason says why. "plan_active": the Agent workspace is active, here or at Stripe after a payment of a moment ago. "checkout_open": a Checkout of the plan is still open, and error.details.url is its page, error.details.expires_at when it closes. idempotency_key_conflict: the Idempotency-Key was used with a different request, or that request is still being processed. */
+            /** @description The plan cannot be bought twice. error.code is conflict and error.details.reason says why. "plan_active": the Agent workspace is active, here or at the card processor after a payment of a moment ago. "checkout_open": a Checkout of the plan is still open, and error.details.url is its page, error.details.expires_at when it closes. idempotency_key_conflict: the Idempotency-Key was used with a different request, or that request is still being processed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12810,7 +14039,7 @@ export interface operations {
     get_topup_session: {
         parameters: {
             query?: {
-                /** @description Ask Stripe about the Checkout of an open top-up and answer its state as checkout_status. The page Stripe returns the person to asks it, because the event that credits the wallet can arrive seconds after the payment. */
+                /** @description Ask the card processor about the Checkout of an open top-up and answer its state as checkout_status. The page the person comes back to after paying asks it, because the event that credits the wallet can arrive seconds after the payment. */
                 check_checkout?: boolean;
             };
             header?: never;
@@ -12836,6 +14065,48 @@ export interface operations {
             410: components["responses"]["Gone"];
             422: components["responses"]["UnprocessableContent"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    authenticate_topup_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Replay the first successful response for the same request within 24 hours. Reusing the idempotency header with a different request returns 409 idempotency_key_conflict. Responses include Idempotent-Replayed: true on replay. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                topup_session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopupAuthentication"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            402: components["responses"]["PaymentRequired"];
+            /** @description The credential is valid and is not allowed to do this. scope_missing puts the scope in error.details.scope. Other codes are agent_forbidden and approval_required. A session can also meet csrf_invalid and reauth_required. A test key, or a session switched to Test, gets environment_not_billable here: the test wallet is never funded, so billing takes live. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
+            422: components["responses"]["UnprocessableContent"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     cancel_topup_session: {
@@ -13066,6 +14337,8 @@ export interface operations {
     get_usage: {
         parameters: {
             query?: {
+                /** @description Only the faxes this agent sent. */
+                agent_id?: string | null;
                 from?: string | null;
                 /** @description Comma-separated subset. */
                 group_by?: string;
@@ -13089,15 +14362,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Not an id of this organization, or it was deleted (not_found). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
+            404: components["responses"]["NotFound"];
             410: components["responses"]["Gone"];
             422: components["responses"]["UnprocessableContent"];
             429: components["responses"]["TooManyRequests"];

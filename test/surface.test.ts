@@ -56,6 +56,7 @@ const COVERED: Record<string, string> = {
   get_topup_session: 'billing.getTopupSession',
   cancel_topup_session: 'billing.cancelTopupSession',
   get_topup_receipt: 'billing.getTopupReceipt',
+  authenticate_topup_session: 'billing.authenticateTopupSession',
   list_auto_topups: 'billing.listAutoTopups',
   create_auto_topup: 'billing.createAutoTopup',
   delete_auto_topup: 'billing.deleteAutoTopup',
@@ -73,6 +74,7 @@ const COVERED: Record<string, string> = {
   create_subscription_checkout: 'billing.createSubscriptionCheckout',
   list_subscriptions: 'billing.listSubscriptions',
   create_portal_session: 'billing.createPortalSession',
+  get_billing_rate: 'billing.getRate',
   get_capabilities: 'platform.capabilities',
   get_service_status: 'platform.serviceStatus',
   list_sandbox_scenarios: 'sandbox.listScenarios',
@@ -114,6 +116,14 @@ const COVERED: Record<string, string> = {
   list_number_orders: 'numbers.listOrders',
   get_number_order: 'numbers.getOrder',
   dismiss_number_order: 'numbers.dismissOrder',
+  cancel_number_order: 'numbers.cancelOrder',
+  get_number_requirements: 'numbers.requirements',
+  list_requirement_submissions: 'numbers.listRequirementSubmissions',
+  create_requirement_submission: 'numbers.createRequirementSubmission',
+  get_requirement_submission: 'numbers.getRequirementSubmission',
+  update_requirement_submission: 'numbers.updateRequirementSubmission',
+  upload_requirement_document: 'numbers.uploadRequirementDocument',
+  submit_requirement_submission: 'numbers.submitRequirementSubmission',
   list_numbers: 'numbers.list',
   get_number: 'numbers.get',
   update_number: 'numbers.update',
@@ -124,6 +134,11 @@ const COVERED: Record<string, string> = {
   get_port_order: 'numbers.getPortOrder',
   create_port_out_request: 'numbers.createPortOutRequest',
   create_sender_verification: 'numbers.verifySender',
+  list_projects: 'projects.list',
+  create_project: 'projects.create',
+  get_project: 'projects.get',
+  update_project: 'projects.update',
+  get_project_usage: 'projects.usage',
   create_extraction: 'extractions.create',
   list_extractions: 'extractions.list',
   get_extraction: 'extractions.get',
@@ -180,9 +195,9 @@ const GENERATED_ONLY: string[] = [];
 it('accounts for every operationId and retains every existing client method', () => {
   const yaml = readFileSync('spec/openapi.yaml', 'utf8');
   const ids = new Set([...yaml.matchAll(/^\s+operationId: (\w+)$/gm)].map((m) => m[1]!));
-  expect(Object.keys(COVERED)).toHaveLength(165);
+  expect(Object.keys(COVERED)).toHaveLength(180);
   expect(GENERATED_ONLY).toHaveLength(0);
-  expect(ids.size).toBe(165);
+  expect(ids.size).toBe(180);
   expect([...ids].sort()).toEqual([...Object.keys(COVERED), ...GENERATED_ONLY].sort());
   const c = new FaxForAgents({ apiKey: 'ffa_test_x' }) as unknown as Record<string, Record<string, unknown>>;
   for (const target of Object.values(COVERED)) {
@@ -194,7 +209,7 @@ it('accounts for every operationId and retains every existing client method', ()
 it('saves only the paths of the public document', () => {
   const yaml = readFileSync('spec/openapi.yaml', 'utf8');
   const paths = [...yaml.matchAll(/^  (\/[^\s:]+):$/gm)].map((m) => m[1]!);
-  expect(paths).toHaveLength(132);
+  expect(paths).toHaveLength(143);
   const internal = paths.filter(
     (p) =>
       !p.startsWith('/v1/') ||

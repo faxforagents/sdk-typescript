@@ -161,3 +161,20 @@ it('keeps the response fields of API 1.21.2 optional', () => {
     S.operations['create_subscription_checkout']['responses'][409]['content']['application/json']
   >().toEqualTypeOf<S.ErrorEnvelope>();
 });
+
+it('declares the project fields and the wider balance of API 1.22.0', () => {
+  expectTypeOf<S.Balance['available_micro']>().toEqualTypeOf<number | null>();
+  expectTypeOf<S.Balance['scope']>().toEqualTypeOf<'organization' | 'project' | undefined>();
+  expectTypeOf<S.ApiKey['project_bound']>().toEqualTypeOf<boolean | undefined>();
+  expectTypeOf<S.Agent['project_bound']>().toEqualTypeOf<boolean | undefined>();
+  expectTypeOf<S.InventoryNumber['documents_required']>().toEqualTypeOf<boolean | undefined>();
+  expectTypeOf<S.TopupSession['action_required_at']>().toEqualTypeOf<string | null | undefined>();
+  expectTypeOf<S.Project['status']>().toEqualTypeOf<string>();
+});
+
+it('leaves the environment of a wallet refusal optional', () => {
+  type Details = S.InsufficientBalance['error']['details'];
+  expectTypeOf<Details['environment']>().toEqualTypeOf<'live' | 'test' | undefined>();
+  expectTypeOf<Details['available_micro']>().toEqualTypeOf<number | undefined>();
+  expectTypeOf<Details['needed_micro']>().toEqualTypeOf<number>();
+});

@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.12.0 (2026-12-15)
+
+Follows API 1.24.25. The saved spec has 180 operations in 143 paths, merged three ways from the public document at 1.21.3.
+The local edits stay, and the types are regenerated with openapi-typescript 7.13.0. Every operation has a client method.
+The version is the same as that of the Python client.
+
+One type is wider. `Balance['available_micro']` is `number | null`, where it was `number`.
+An API key bound to a project never reads the wallet, and it reads null there when no budget is set on the project.
+An organization-wide API key still reads a number. Code that uses the value as a `number` without a check no longer compiles, so this is a minor version.
+`InsufficientBalance['error']['details']['available_micro']` is optional now, since an API key bound to a project gets none.
+
+New resource `projects`, a project per customer inside one organization: `list`, `create`, `get`, `update` and `usage`.
+`create` and `update` need `project:admin`, which only an owner holds. `update(id, { archived: true })` archives a project for good.
+A refused archive throws `ConflictError`, and its `reason` is `default_project`, `active_numbers` or `open_holds`.
+
+New methods:
+
+- `billing.getRate` reads the organization's agreement or coupon rate, with the live prices it gives.
+- `billing.authenticateTopupSession` answers the page where a cardholder confirms an automatic top-up with their bank (3-D Secure).
+- `numbers.cancelOrder` cancels an order that waits for its documents. Its first-month hold is released.
+- `numbers.requirements` names the fields and documents a number in SE, GB or DE needs.
+- `numbers.listRequirementSubmissions`, `createRequirementSubmission`, `getRequirementSubmission` and `updateRequirementSubmission` keep the holder's details.
+- `numbers.uploadRequirementDocument` takes `content_base64`, or the bytes as `data` and encodes them. `numbers.submitRequirementSubmission` starts the checks.
+
+New parameters: `billing.usage` takes `agent_id`, and its `group_by` takes `month` and `agent`.
+The bodies of `identity.createApiKey`, `agents.create` and `webhooks.create` take `project_id`.
+The body of `numbers.createOrder` takes `requirement_submission_id` and `number_type`, and `numbers.inventory` takes the type `national`.
+
+New fields, optional as other new response fields are:
+
+- `ApiKey`, `ApiKeyWithSecret` and `Agent` gain `project_bound`. `Webhook` and `WebhookWithSecret` gain `project_id`.
+- `Balance` gains `scope`, `project_id` and `budgets`. `AutoTopup` gains `action_required_session_id`.
+- `TopupSession['status']` adds `'action_required'` while the bank waits for the cardholder, with `action_required_at`.
+- `NumberOrder.requirement_submission_id`, `InventoryNumber.documents_required` and `Coverage.orderable_with_documents` cover the documents countries.
+- `Attempt.transmitted_sha256` is the hash of the file that attempt sent. `Grant.revoke_reason` says why a connection ended.
+- `UsageItem` gains `month` and `agent_id`.
+- The public document gives `project_bound`, `Balance.scope` and `documents_required` a default. The saved spec leaves it out, so they stay optional.
+
+`PaymentRequiredError.environment` reads `details.environment`, `live` or `test`. Servers send it since API 1.24.24.
+Test credit cannot be bought, so `topUpUrl` is for a person only on a live refusal.
+The public document requires the field. The saved spec leaves it optional, so a refusal from an older server still matches its type.
+
 ## 0.11.3 (2026-11-18)
 
 Follows API 1.21.3, as 0.11.2 does. No method, argument or field changed.
