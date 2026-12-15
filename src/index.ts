@@ -34,6 +34,7 @@ export {
   Organizations,
   Platform,
   Policies,
+  Projects,
   Quotes,
   Sandbox,
   TERMINAL_STATES,
@@ -41,7 +42,7 @@ export {
   guessContentType,
 } from './client.js';
 export { FaxForAgents as Client } from './client.js';
-export type { OneTimeCreate, OneTimeNext } from './client.js';
+export type { OneTimeCreate, OneTimeNext, RequirementFile } from './client.js';
 export {
   APIConnectionError,
   APIError,

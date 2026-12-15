@@ -100,6 +100,18 @@ for await (const job of ffa.faxes.iter({ state: 'failed' })) {  // follows next_
 - `billing.getTopupSession(id, { check_checkout: true })` asks Stripe about the hosted Checkout of an
   open top-up. `checkout_status` reads `open`, `complete`, `processing` or `expired` while the wallet
   waits for Stripe's event.
+- `projects` gives each of your customers a project inside one organization. The bodies of
+  `identity.createApiKey`, `agents.create` and `webhooks.create` take `project_id` to bind a key, an agent or
+  a webhook to it. `projects.usage(projectId, { interval: 'month' })` reads one project's faxes, pages and
+  spend.
+- An API key bound to a project never reads the wallet. `billing.balance()` then reads `scope` `project`,
+  and `available_micro` is what the project's budgets leave, or null without one.
+- A number in SE, GB or DE needs the holder's details and documents. `numbers.requirements({ country: 'SE' })`
+  names them. `numbers.createRequirementSubmission`, `updateRequirementSubmission`,
+  `uploadRequirementDocument` and `submitRequirementSubmission` hand them in. Pass the submission's id to
+  `numbers.createOrder({ e164, requirement_submission_id })`.
+- `billing.authenticateTopupSession(id)` answers the page where a cardholder confirms an automatic top-up
+  with their bank. The top-up reads `action_required` until then.
 - `faxes.wait(faxId)` and `approvals.wait(approvalId)` poll with a timeout.
 - `verifyWebhook(secret, headers, body)` checks the Standard Webhooks signature on a delivery.
 - Types are generated from the public OpenAPI document with openapi-typescript. Money is an integer
@@ -127,14 +139,15 @@ names the scope each call needs.
 | `ffa.faxes` | `create`, `list`, `iter`, `get`, `wait`, `listEvents`, `listAttempts`, `getReceipt`, `getReceiptPdf`, `cancel` |
 | `ffa.webhooks` | `list`, `create`, `update`, `delete`, `rotateSecret`, `test`, `listDeliveries`, `getDelivery`, `replayDelivery` |
 | `ffa.events` | `list`, `iter` |
-| `ffa.billing` | `balance`, `listLedger`, `iterLedger`, `statement`, `iterStatement`, `statementCsv`, `iterTopupSessions`, `iterInvoices`, settings, top-ups, `cancelTopupSession`, auto top-ups, budgets, `deleteBudget`, `usage`, exports, invoices, `getInvoiceReceipt`, `getTopupReceipt`, subscriptions, `createPortalSession` |
+| `ffa.billing` | `balance`, `listLedger`, `iterLedger`, `statement`, `iterStatement`, `statementCsv`, `iterTopupSessions`, `iterInvoices`, settings, top-ups, `cancelTopupSession`, `authenticateTopupSession`, auto top-ups, budgets, `deleteBudget`, `usage`, exports, invoices, `getInvoiceReceipt`, `getTopupReceipt`, `getRate`, subscriptions, `createPortalSession` |
 | `ffa.platform` | `capabilities`, `serviceStatus` |
 | `ffa.sandbox` | `listScenarios`, `createScenario`, `createInboundFax`, `reset` |
 | `ffa.approvals` | `request`, `requestHelp`, `list`, `iter`, `get`, `wait`, `approve`, `reject`, `revoke` |
 | `ffa.policies` | `list`, `create`, `effective`, `getAutoSend`, `setAutoSend`, `get`, `update`, `listVersions`, `evaluate`, `checkRules` |
 | `ffa.agents` | `list`, `create`, `get`, `update`, `archive`, `createKey`, `activity` |
 | `ffa.inbox` | `list`, `iter`, `get`, `update`, `delete`, `getDownload`, `download` |
-| `ffa.numbers` | `coverage`, `inventory`, `createOrder`, `listOrders`, `getOrder`, `dismissOrder`, `list`, `get`, `update`, `release`, `checkPortability`, `listPortOrders`, `createPortOrder`, `getPortOrder`, `createPortOutRequest`, `verifySender` |
+| `ffa.numbers` | `coverage`, `inventory`, `createOrder`, `listOrders`, `getOrder`, `dismissOrder`, `cancelOrder`, `list`, `get`, `update`, `release`, `checkPortability`, `listPortOrders`, `createPortOrder`, `getPortOrder`, `createPortOutRequest`, `verifySender`, `requirements`, `listRequirementSubmissions`, `createRequirementSubmission`, `getRequirementSubmission`, `updateRequirementSubmission`, `uploadRequirementDocument`, `submitRequirementSubmission` |
+| `ffa.projects` | `list`, `create`, `get`, `update`, `usage` |
 | `ffa.extractions` | `create`, `list`, `iter`, `get`, `correct`, `classify`, `listClassifications`, `iterClassifications`, `getClassification`, `summarize`, `listSummaries`, `iterSummaries`, `getSummary`, `listSchemas`, `createSchema`, `getSchema` |
 | `ffa.organizations` | `list`, `current`, `updateCurrent`, `requestDataExport`, `requestDataDeletion`, `listDataRequests`, `withdrawDataDeletion`, `downloadExportArchive`, `faxHistoryCsv`, `auditCsv` |
 | `ffa.members` | `list`, `update`, `remove`, `listInvitations`, `invite`, `resendInvitation`, `linkInvitation`, `revokeInvitation` |
@@ -170,6 +183,9 @@ try {
 `PaymentRequiredError` (402), `InvalidRequestError` (400, 422), `RateLimitedError` (429) and
 `ServerError` (5xx) all extend `APIError`. `APIConnectionError` and `APITimeoutError` mean the API was
 not reached.
+
+`PaymentRequiredError.environment` is `live` or `test`, the environment of the refused wallet. Test credit
+cannot be bought, so hand `topUpUrl` to a person only on a live refusal.
 
 `NotFoundError.field` names the id that was not found when the API says which: on a quote it is
 `document_id` or `from`. `ConflictError.state` is the state of a fax whose receipt was asked for
@@ -313,8 +329,8 @@ npm run typecheck && npm run build
 sh scripts/truthcheck.sh
 ```
 
-`spec/openapi.yaml` follows the public document at API version 1.21.3.
-It holds the paths and schemas of that document and nothing else: 165 operations in 132 paths.
+`spec/openapi.yaml` follows the public document at API version 1.24.25.
+It holds the paths and schemas of that document and nothing else: 180 operations in 143 paths.
 Sign-in, operator and provider webhook routes are not in it, and the generated types do not declare them.
 A few response fields the server sends and the public schema does not list yet are declared with `x-sdk-route`.
 0.8.0 replaced five of them with the public declarations, such as `Quote.policy_evaluation`.
@@ -322,6 +338,7 @@ Fields the server gives a default stay optional in the types.
 0.9.0 leaves `Delivery.webhook_deleted` optional, where the public document requires it.
 0.11.0 leaves `SubscriptionList.plan` optional, where the public document requires it.
 0.11.1 leaves `Subscription.cancel_at` and `Subscription.ends_at` optional, where the public document requires them.
+0.12.0 leaves `environment` in the details of `InsufficientBalance` optional, where the public document requires it.
 To refresh it, take the public document, keep those fields, then run `npm run gen:types`.
 Every operation has a client method. `test/surface.test.ts` lists them and fails on an internal path.
 Keep new response fields optional so older payloads and existing callers remain valid.

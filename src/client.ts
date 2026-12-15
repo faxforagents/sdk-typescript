@@ -41,6 +41,21 @@ type StatementFilter = {
 type FaxFilter = { state?: string; q?: string; created_after?: string; created_before?: string };
 /** The UTC days of a records export, YYYY-MM-DD, both included. */
 type RecordsRange = { from?: string; to?: string };
+/**
+ * A requirement document as bytes. The client sends them base64 as `content_base64`. A PDF, JPEG or PNG
+ * of at most 10 MiB.
+ */
+export type RequirementFile = { requirement_id: string; filename?: string | null; data: Uint8Array | ArrayBuffer };
+
+/** Base64 of bytes, with `btoa` of Node 18 and every browser, in chunks that keep the stack small. */
+export function toBase64(data: Uint8Array | ArrayBuffer): string {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -79,7 +94,11 @@ export class Identity extends Resource {
   listApiKeys(): Promise<S.ApiKeyList> {
     return this.h.request('GET', '/v1/api-keys');
   }
-  /** Create a key. The secret is in the answer once. Scope: key:admin. */
+  /**
+   * Create a key. The secret is in the answer once. Scope: key:admin. `project_id` binds the key to one
+   * project: it sees and creates only that project's faxes, documents, numbers, inbox and usage, and it
+   * reads `project_bound` true. Needs API 1.22.0.
+   */
   createApiKey(body: S.ApiKeyCreate, o: Mut = {}): Promise<S.ApiKeyWithSecret> {
     return this.h.request('POST', '/v1/api-keys', { json: body, ...o });
   }
@@ -322,7 +341,12 @@ export class Events extends Resource {
 }
 
 export class Billing extends Resource {
-  /** Available and held balance of this key's environment. Scope: billing:read. */
+  /**
+   * Available and held balance of this key's environment. Scope: billing:read. `scope` is `organization`
+   * for the wallet itself. An API key bound to a project reads `project`: it never reads the wallet,
+   * `available_micro` is what the project's budgets leave and null without one, and `budgets` lists
+   * them. Servers send `scope` since API 1.22.0.
+   */
   balance(): Promise<S.Balance> {
     return this.h.request('GET', '/v1/balance');
   }
@@ -395,6 +419,15 @@ export class Billing extends Resource {
     return this.h.request('POST', `/v1/topup-sessions/${topupSessionId}/cancel`, o);
   }
   /**
+   * The page where the cardholder confirms an automatic top-up with their bank (3-D Secure). Scope:
+   * billing:write, never an agent key. For a top-up whose `status` is `action_required`. Send a person to
+   * `url` in a browser: only the cardholder can confirm. The wallet is credited once the bank confirms.
+   * `url` is null when nothing is left to confirm. Any other top-up throws ConflictError. Needs API 1.21.17.
+   */
+  authenticateTopupSession(topupSessionId: string, o: Mut = {}): Promise<S.TopupAuthentication> {
+    return this.h.request('POST', `/v1/topup-sessions/${topupSessionId}/authenticate`, o);
+  }
+  /**
    * The payment receipt of a paid top-up, an automatic one included. `url` is the hosted receipt.
    * `pdf_url` is null for an automatic top-up, which has no invoice and no PDF. ConflictError while
    * the top-up is not paid. Scope: billing:read.
@@ -436,8 +469,15 @@ export class Billing extends Resource {
   deleteBudget(budgetId: string, o: Mut = {}): Promise<S.BudgetRemoved> {
     return this.h.request('DELETE', `/v1/budgets/${budgetId}`, o);
   }
-  /** Usage rollups by day, direction, destination and project. Scope: billing:read. */
-  usage(p: { from?: string; to?: string; group_by?: string; project_id?: string } = {}): Promise<S.UsageReport> {
+  /**
+   * Usage rollups by day or month, direction, destination, project and agent. Scope: billing:read.
+   * `group_by` is a comma-separated subset of day, month, direction, route, project and agent. `agent_id`
+   * keeps the faxes that agent sent. Grouping or filtering by agent counts sent faxes only. `month` and
+   * `agent` need API 1.22.0.
+   */
+  usage(
+    p: { from?: string; to?: string; group_by?: string; project_id?: string; agent_id?: string } = {},
+  ): Promise<S.UsageReport> {
     return this.h.request('GET', '/v1/usage', { params: p });
   }
   /** Export usage as CSV behind a signed download. Scope: billing:read. */
@@ -466,6 +506,13 @@ export class Billing extends Resource {
    */
   getInvoiceReceipt(invoiceId: string): Promise<S.PaymentReceipt> {
     return this.h.request('GET', `/v1/invoices/${invoiceId}/receipt`);
+  }
+  /**
+   * The organization's agreement or coupon rate, with the live prices it gives. `rate` is null without
+   * one. Scope: billing:read. Needs API 1.22.0.
+   */
+  getRate(): Promise<S.BillingRate> {
+    return this.h.request('GET', '/v1/billing-rate');
   }
   /**
    * A hosted Checkout for the Agent workspace subscription. Scope: billing:write.
@@ -715,13 +762,18 @@ export class Numbers extends Resource {
   coverage(): Promise<S.Coverage> {
     return this.h.request('GET', '/v1/coverage');
   }
-  /** Fax-capable numbers for sale. Scope: number:read. */
+  /**
+   * Fax-capable numbers for sale. Scope: number:read. `type` is `local`, `toll_free` or `national`. A
+   * number whose `documents_required` is true is ordered with a requirement submission.
+   */
   inventory(p: { country?: string; locality?: string; type?: string; limit?: number } = {}): Promise<S.Inventory> {
     return this.h.request('GET', '/v1/number-inventory', { params: p });
   }
   /**
    * Buy a number from the inventory. The first month is held now and charged on activation.
-   * Scope: number:buy, never an agent key.
+   * Scope: number:buy, never an agent key. A number in SE, GB or DE needs `requirement_submission_id`,
+   * the holder's details and documents. The order then waits as `awaiting_documents` or `in_review` until
+   * they are accepted. Needs API 1.22.0.
    */
   createOrder(body: S.NumberOrderCreate, o: Mut = {}): Promise<S.NumberOrder> {
     return this.h.request('POST', '/v1/number-orders', { json: body, ...o });
@@ -740,6 +792,14 @@ export class Numbers extends Resource {
    */
   dismissOrder(orderId: string, o: Mut = {}): Promise<S.NumberOrder> {
     return this.h.request('POST', `/v1/number-orders/${orderId}/dismissals`, o);
+  }
+  /**
+   * Cancel an order that waits for its documents (`awaiting_documents` or `in_review`). Its first-month
+   * hold is released and nothing is charged. Any other order throws ConflictError. Scope: number:buy,
+   * never an agent key. Needs API 1.22.0.
+   */
+  cancelOrder(orderId: string, o: Mut = {}): Promise<S.NumberOrder> {
+    return this.h.request('POST', `/v1/number-orders/${orderId}/cancellations`, o);
   }
   /** Your numbers. Scope: number:read. */
   list(p: { include_released?: boolean } = {}): Promise<S.NumberList> {
@@ -783,6 +843,104 @@ export class Numbers extends Resource {
   /** Verify a number your organization owns as a sender. Scope: number:buy. */
   verifySender(body: S.SenderVerificationCreate, o: Mut = {}): Promise<S.SenderVerification> {
     return this.h.request('POST', '/v1/sender-verifications', { json: body, ...o });
+  }
+  /**
+   * What a number in a documents country asks for: every field and document the holder gives. `country`
+   * is SE, GB or DE. `type` is `local` (the default) or `national`. Scope: number:read. Needs API 1.22.0.
+   */
+  requirements(p: { country: string; type?: 'local' | 'national' }): Promise<S.RequirementList> {
+    return this.h.request('GET', '/v1/number-requirements', { params: p });
+  }
+  /** Your requirement submissions. Scope: number:read. Needs API 1.22.0. */
+  listRequirementSubmissions(): Promise<S.RequirementSubmissionList> {
+    return this.h.request('GET', '/v1/requirement-submissions');
+  }
+  /**
+   * Start the holder's details for a number in SE, GB or DE, as a draft. Scope: number:buy, never an
+   * agent key. Needs API 1.22.0.
+   */
+  createRequirementSubmission(body: S.RequirementSubmissionCreate, o: Mut = {}): Promise<S.RequirementSubmission> {
+    return this.h.request('POST', '/v1/requirement-submissions', { json: body, ...o });
+  }
+  /** One requirement submission, with its fields, documents and checks. Scope: number:read. */
+  getRequirementSubmission(submissionId: string): Promise<S.RequirementSubmission> {
+    return this.h.request('GET', `/v1/requirement-submissions/${submissionId}`);
+  }
+  /**
+   * Fill in values of a draft or of a rejected submission, keyed by requirement id. A string for a textual
+   * or datetime field, null to clear one, an object for an address. Scope: number:buy, never an agent key.
+   */
+  updateRequirementSubmission(
+    submissionId: string,
+    body: S.RequirementSubmissionUpdate,
+    o: Mut = {},
+  ): Promise<S.RequirementSubmission> {
+    return this.h.request('PATCH', `/v1/requirement-submissions/${submissionId}`, { json: body, ...o });
+  }
+  /**
+   * Upload a document for a field of a draft: a PDF, JPEG or PNG of at most 10 MiB. Pass `content_base64`,
+   * or the bytes as `data` and the client encodes them. A second upload for the same field replaces the
+   * first. The file is stored encrypted and never served back. Scope: number:buy, never an agent key.
+   */
+  uploadRequirementDocument(
+    submissionId: string,
+    body: S.RequirementDocumentCreate | RequirementFile,
+    o: Mut = {},
+  ): Promise<S.RequirementSubmission> {
+    const json: S.RequirementDocumentCreate =
+      'data' in body
+        ? {
+            requirement_id: body.requirement_id,
+            ...(body.filename != null ? { filename: body.filename } : {}),
+            content_base64: toBase64(body.data),
+          }
+        : body;
+    return this.h.request('POST', `/v1/requirement-submissions/${submissionId}/documents`, { json, ...o });
+  }
+  /**
+   * Send a complete draft to the automated checks. They run at once, and the result comes as a
+   * `number_documents.reviewed` event and by mail. When every check passes, the carrier reviews it.
+   * Scope: number:buy, never an agent key.
+   */
+  submitRequirementSubmission(submissionId: string, o: Mut = {}): Promise<S.RequirementSubmission> {
+    return this.h.request('POST', `/v1/requirement-submissions/${submissionId}/review-requests`, o);
+  }
+}
+
+/** A project per customer inside one organization, with its own keys, webhooks, budgets and usage. API 1.22.0. */
+export class Projects extends Resource {
+  /**
+   * The projects of the organization. An API key bound to a project sees its own. `include_archived: true`
+   * adds the archived ones. Scope: account:read.
+   */
+  list(p: { include_archived?: boolean } = {}): Promise<S.ProjectList> {
+    return this.h.request('GET', '/v1/projects', { params: p });
+  }
+  /**
+   * Create a project for one of your customers. `name` is unique in the organization. Scope:
+   * project:admin, which only an owner holds. Never an agent key, never a key bound to a project.
+   */
+  create(body: S.ProjectCreate, o: Mut = {}): Promise<S.Project> {
+    return this.h.request('POST', '/v1/projects', { json: body, ...o });
+  }
+  /** Read a project. Scope: account:read. */
+  get(projectId: string): Promise<S.Project> {
+    return this.h.request('GET', `/v1/projects/${projectId}`);
+  }
+  /**
+   * Rename a project, or archive it for good with `archived: true`. Archiving revokes its bound keys and
+   * disables its agents. It throws ConflictError while the project holds numbers or has faxes in flight,
+   * and for the default project. `reason` says which. Scope: project:admin.
+   */
+  update(projectId: string, body: S.ProjectUpdate, o: Mut = {}): Promise<S.Project> {
+    return this.h.request('PATCH', `/v1/projects/${projectId}`, { json: body, ...o });
+  }
+  /**
+   * Faxes, pages and spend of one project per UTC day or month. `from` and `to` are UTC days, both
+   * included. `interval` is `day` (the default) or `month`. Scope: billing:read.
+   */
+  usage(projectId: string, p: { from?: string; to?: string; interval?: 'day' | 'month' } = {}): Promise<S.UsageReport> {
+    return this.h.request('GET', `/v1/projects/${projectId}/usage`, { params: p });
   }
 }
 
@@ -1243,6 +1401,7 @@ export class FaxForAgents {
   readonly agents: Agents;
   readonly inbox: Inbox;
   readonly numbers: Numbers;
+  readonly projects: Projects;
   readonly extractions: Extractions;
   readonly organizations: Organizations;
   readonly members: Members;
@@ -1265,6 +1424,7 @@ export class FaxForAgents {
     this.agents = new Agents(this.http);
     this.inbox = new Inbox(this.http);
     this.numbers = new Numbers(this.http);
+    this.projects = new Projects(this.http);
     this.extractions = new Extractions(this.http);
     this.organizations = new Organizations(this.http);
     this.members = new Members(this.http);
